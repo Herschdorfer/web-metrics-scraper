@@ -4,8 +4,6 @@ import configparser
 import argparse
 import signal
 import logging
-import tempfile
-from pathlib import Path
 from urllib.parse import urlsplit
 from collections import Counter
 from math import ceil
@@ -18,15 +16,15 @@ from urllib3.util.retry import Retry
 from influxdb_client import Point
 from influxdb_client.client.write_api import SYNCHRONOUS
 
+from healthcheck import HEALTH_FILE, HEALTH_TIMEOUT, heartbeat_is_fresh
+
 HTTP_TIMEOUT = 30
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/137.0.0.0 Safari/537.36"
 )
-HEALTH_FILE = Path(tempfile.gettempdir()) / "web-metrics-scraper-health"
 HEALTH_UPDATE_INTERVAL = 30
-HEALTH_TIMEOUT = 180
 LOGGER = logging.getLogger(__name__)
 
 
@@ -45,11 +43,7 @@ def report_health():
 
 
 def is_healthy():
-    try:
-        age = time.time() - HEALTH_FILE.stat().st_mtime
-    except OSError:
-        return False
-    return 0 <= age <= HEALTH_TIMEOUT
+    return heartbeat_is_fresh(HEALTH_FILE, HEALTH_TIMEOUT)
 
 
 class ScrapingObject:
